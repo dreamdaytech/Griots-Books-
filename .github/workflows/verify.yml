@@ -20,5 +20,34 @@ jobs:
         run: bun run lint
       - name: Publishing workflow tests
         run: bun test src/domain/workflow.test.ts src/domain/peerReview.test.ts src/domain/firebaseDiagnostics.test.ts src/domain/policyContent.test.ts
-      - name: Production frontend build
+      - name: Production frontend and server build
         run: bun run build
+
+  render-production:
+    runs-on: ubuntu-latest
+    env:
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install dependencies as on Render
+        run: npm install --legacy-peer-deps
+      - name: Confirm server build dependency
+        run: node -e "console.log(require('esbuild').version)"
+      - name: Build from scratch
+        run: |
+          rm -rf dist server.js
+          npm run build
+          test -s dist/index.html
+          test -s server.js
+      - name: Verify compiled production server starts and serves HTTP
+        run: |
+          PORT=10000 npm start > /tmp/griots-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true; cat /tmp/griots-server.log' EXIT
+          curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 --max-time 5 http://127.0.0.1:10000/ -o /tmp/griots-home.html
+          grep -q 'id="root"' /tmp/griots-home.html
+          curl --fail --silent --show-error --max-time 5 http://127.0.0.1:10000/policies/privacy -o /tmp/griots-policy.html
+          grep -q 'id="root"' /tmp/griots-policy.html
