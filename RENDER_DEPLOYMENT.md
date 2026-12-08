@@ -1,38 +1,20 @@
-# Deploying Griots Books on Render
+# Render deployment — production build
 
-**Griots Books — Stories. Memory. Legacy.**
+The Render service uses Node 24 and deploys main automatically.
 
----
+## Working service settings
 
-## Fixing Render Build Failures
+- Build command: `npm install --legacy-peer-deps && npm run build`
+- Start command: `npm start`
+- NODE_ENV: `production`
+- The server listens on the PORT supplied by Render.
 
-If your Render build is failing, it is most commonly caused by a `bun install --frozen-lockfile` mismatch if package versions changed. 
+## Missing esbuild executable
 
-To fix this immediately in your **Render Web Service Settings**:
+The failed deployment of b1be3d5 on 8 December 2026 completed Vite's frontend build but returned status 127 because esbuild was unavailable during the server bundling step. Commit 5bc6f3e moved esbuild and tsx into production dependencies. Render subsequently built server.js, started it via Node, and marked that deployment live.
 
-1. Go to your Render Dashboard -> **Griots-Books-** -> **Settings**.
-2. Update **Build Command** to:
-   ```bash
-   npm install && npm run build
-   ```
-3. Update **Start Command** to:
-   ```bash
-   npm start
-   ```
-4. Under **Environment Variables**, ensure you have:
-   - `NODE_ENV` = `production`
-5. Click **Save Changes** and then click **Manual Deploy** -> **Deploy latest commit**.
+The Bun lockfile workspace dependency categories must match package.json. The Render production CI job uses the same npm installation and build commands as the service and tests that the generated Node server responds to HTTP, without contacting production Firebase or modifying production records.
 
----
+If another deployment fails, inspect the latest commit and its logs rather than redeploying an older failing commit. Use Render's clear-build-cache option only when cached installation artifacts are suspected. Do not use npm audit fix --force as a deployment workaround.
 
-## Full Manual Setup Guide
-
-1. **New Web Service** -> Connect repository `Griots-Books-`.
-2. **Name:** `griots-books`
-3. **Environment:** `Node`
-4. **Branch:** `main` (or `feature/publication-discovery-phase1`)
-5. **Build Command:** `npm install && npm run build`
-6. **Start Command:** `npm start`
-7. **Environment Variables:**
-   - `NODE_ENV` = `production`
-8. Click **Create Web Service**.
+Dependency advisories and persistent storage for manuscripts require separate review. An HTTP startup smoke test is not a full publishing or Firebase security test.
